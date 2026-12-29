@@ -1,4 +1,9 @@
 const $=s=>document.querySelector(s),en=document.documentElement.lang==='en'
+$('#theme-toggle').onclick=()=>{
+ const root=document.documentElement
+ root.dataset.theme=root.dataset.theme==='dark'?'light':'dark'
+ try{localStorage.setItem('pref-theme',root.dataset.theme)}catch{}
+}
 if($('.tools')){
  const search=$('input'),year=$('select')
  $('.tools').oninput=()=>{
@@ -53,4 +58,17 @@ if($('#gate')){
    $('#private').hidden=false
   }catch{alert.textContent=en?'Unable to unlock. Check your password.':'解锁失败，请检查密码。'}
  }
+ function openFragment(){
+  const params=new URLSearchParams(location.hash.slice(1))
+  if(!params.has('password'))return
+  const password=params.get('password')
+  history.replaceState(null,'',location.pathname+location.search)
+  if(!password)return
+  lock()
+  $('input').value=password
+  $('form').requestSubmit()
+  $('input').value=''
+ }
+ addEventListener('hashchange',openFragment)
+ openFragment()
 }

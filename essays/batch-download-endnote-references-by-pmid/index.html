@@ -1,4 +1,23 @@
-<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=referrer content=no-referrer><title>从 PMID 到 EndNote，批量下载 PubMed 参考文献 · Fan Zhang</title><link rel=stylesheet href="/style.css"><script defer src="/site.js"></script><body><header><a class=brand href="/">Fan Zhang</a><nav><a href="/" >首页</a><a href="/essays/" aria-current=page>随笔</a><a href="/papers/" >论文</a><a href="/research/" >研究方向</a><a href="/resume/" >简历</a><a class=lang href="/en/essays/batch-download-endnote-references-by-pmid/">English</a></nav></header><main><article><small>2026.08.28　 /　 Python　 ·　 EndNote</small><h1>从 PMID 到 EndNote，批量下载 PubMed 参考文献</h1><p>把参考文献里的 PMID 提取、去重，再用 Python 生成一个可直接导入的 NBIB 文件。</p><div class=toc><a href="#s1">01　准备 PMID 列表</a><a href="#s2">02　运行 Python 脚本</a><a href="#s3">03　导入 EndNote</a></div><h2 id=s1>准备 PMID 列表</h2>我曾经花了一下午逐条下载一篇文章里的 80 多条参考文献。现在我把整份列表复制到 UTF-8 编码的 paper.txt，保留每个编号前面的 PMID: 标记，其余文字不用删。<div class=code><button>复制</button><pre><code>PMID: 32826919
+<!doctype html><html lang="zh-CN" data-theme="dark"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=referrer content=no-referrer><title>从 PMID 到 EndNote，批量下载 PubMed 参考文献 · Fan Zhang</title><script>try{if(localStorage.getItem("pref-theme")==="light")document.documentElement.dataset.theme="light"}catch{}</script><link rel=stylesheet href="/style.css"><script defer src="/site.js"></script><body><header><a class=brand href="/">Fan Zhang</a><nav><a href="/" >首页</a><a href="/essays/" aria-current=page>随笔</a><a href="/papers/" >论文</a><a href="/research/" >研究方向</a><a href="/resume/" >简历</a><a class=lang href="/en/essays/batch-download-endnote-references-by-pmid/">English</a><button id="theme-toggle" class="theme-toggle" accesskey="t" title="(Alt + T)" aria-label="切换明暗主题">
+                    <svg class="moon" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                    <svg class="sun" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                </button></nav></header><main><article><small>2026.08.28　 /　 Python　 ·　 EndNote</small><h1>从 PMID 到 EndNote，批量下载 PubMed 参考文献</h1><p>把参考文献里的 PMID 提取、去重，再用 Python 生成一个可直接导入的 NBIB 文件。</p><div class=toc><a href="#s1">01　准备 PMID 列表</a><a href="#s2">02　运行 Python 脚本</a><a href="#s3">03　导入 EndNote</a></div><h2 id=s1>准备 PMID 列表</h2>我曾经花了一下午逐条下载一篇文章里的 80 多条参考文献。现在我把整份列表复制到 UTF-8 编码的 paper.txt，保留每个编号前面的 PMID: 标记，其余文字不用删。<div class=code><button>复制</button><pre><code>PMID: 32826919
 PMID: 32826920
 PMID: 32826921</code></pre></div><h2 id=s2>运行 Python 脚本</h2>安装 requests 后，将脚本保存为 fetch.py，在文本所在目录运行。正则表达式提取编号，字典按首次出现的顺序去重。脚本逐条请求，每次间隔一秒，核对返回的 PMID 后统一写入文件。<div class=code><button>复制</button><pre><code>python -m pip install requests
 python fetch.py</code></pre></div><div class=code><button>复制</button><pre><code>import re
