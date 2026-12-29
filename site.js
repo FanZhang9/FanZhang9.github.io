@@ -29,46 +29,110 @@ for(const btn of document.querySelectorAll('.code button')){
   setTimeout(()=>btn.textContent=en?'Copy':'复制',1600)
  }
 }
-if($('#gate')){
- const p=JSON.parse($('#data').textContent),bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
- let epoch=0
- function lock(){
+
+// Only a successful unlock creates a tab session. Public pages also track inactivity.
+{
+ const slot='fan.private.v1', idle=30*60*1000
+ const gate=$('#gate'), payload=gate?JSON.parse($('#data').textContent):null
+ const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
+ let epoch=0,timer,session
+ function hide(){
   epoch++
+  if(!gate)return
   $('#doc').replaceChildren()
   $('#private').hidden=true
-  $('#gate').hidden=false
+  gate.hidden=false
   $('form').reset()
+  $('[role=alert]').textContent=''
  }
- $('#lock').onclick=lock
- addEventListener('pagehide',lock)
- $('form').onsubmit=async e=>{
-  e.preventDefault()
+ function forget(){
+  clearTimeout(timer)
+  session=null
+  try{sessionStorage.removeItem(slot)}catch{}
+  hide()
+ }
+ function check(){
+  if(!session)return false
+  if(!Number.isFinite(session.until)||Date.now()>=session.until||
+     (payload&&payload.salt!==session.salt)){
+   forget()
+   return false
+  }
+  clearTimeout(timer)
+  timer=setTimeout(check,session.until-Date.now())
+  return true
+ }
+ function remember(){
+  session.until=Date.now()+idle
+  try{sessionStorage.setItem(slot,JSON.stringify(session))}catch{}
+  check()
+ }
+ function activity(){
+  if(!session)return
+  if(Date.now()>=session.until)forget()
+  else if(session.until-Date.now()<idle-1000)remember()
+ }
+ for(const event of ['pointerdown','keydown','scroll','touchstart','wheel']){
+  addEventListener(event,activity,{passive:true,capture:true})
+ }
+ addEventListener('focus',check)
+ document.addEventListener('visibilitychange',check)
+ addEventListener('pagehide',()=>{
+  clearTimeout(timer)
+  session=null
+  hide()
+ })
+ async function unlock(password){
+  const manual=password!==undefined
+  if(manual)forget()
   const id=++epoch,alert=$('[role=alert]')
   if(!crypto.subtle){alert.textContent=en?'Use HTTPS or localhost':'请使用 HTTPS 或 localhost';return}
   alert.textContent='…'
   try{
-   const raw=await crypto.subtle.importKey('raw',new TextEncoder().encode($('input').value),'PBKDF2',false,['deriveKey'])
-   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes(p.salt),iterations:p.rounds,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['decrypt'])
-   const html=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(p.iv)},key,bytes(p.secret))
+   let keyBytes
+   if(manual){
+    const raw=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits'])
+    keyBytes=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:bytes(payload.salt),iterations:payload.rounds,hash:'SHA-256'},raw,256))
+   }else keyBytes=bytes(session.key)
+   const key=await crypto.subtle.importKey('raw',keyBytes,'AES-GCM',false,['decrypt'])
+   const html=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(payload.iv)},key,bytes(payload.secret))
    if(id!==epoch)return
+   if(manual){
+    session={salt:payload.salt,key:btoa(String.fromCharCode(...keyBytes))}
+    remember()
+   }else if(!check())return
    $('#doc').innerHTML=new TextDecoder().decode(html)
-   $('form').reset()
    alert.textContent=''
-   $('#gate').hidden=true
+   gate.hidden=true
    $('#private').hidden=false
-  }catch{alert.textContent=en?'Unable to unlock. Check your password.':'解锁失败，请检查密码。'}
+  }catch{
+   if(id!==epoch)return
+   forget()
+   alert.textContent=en?'Unable to unlock. Check your password.':'解锁失败，请检查密码。'
+  }
  }
- function openFragment(){
+ function fragment(){
   const params=new URLSearchParams(location.hash.slice(1))
   if(!params.has('password'))return
-  const password=params.get('password')
   history.replaceState(null,'',location.pathname+location.search)
-  if(!password)return
-  lock()
-  $('input').value=password
-  $('form').requestSubmit()
-  $('input').value=''
+  return params.get('password')
  }
- addEventListener('hashchange',openFragment)
- openFragment()
+ function restore(){
+  if(gate){
+   const password=fragment()
+   if(password)return unlock(password)
+  }
+  try{session=JSON.parse(sessionStorage.getItem(slot))}catch{forget()}
+  if(check()&&gate)return unlock()
+ }
+ if(gate){
+  $('#lock').onclick=forget
+  $('form').onsubmit=e=>{e.preventDefault();return unlock($('input').value)}
+  addEventListener('hashchange',()=>{
+   const password=fragment()
+   if(password)return unlock(password)
+  })
+ }
+ addEventListener('pageshow',event=>{if(event.persisted)return restore()})
+ restore()
 }
